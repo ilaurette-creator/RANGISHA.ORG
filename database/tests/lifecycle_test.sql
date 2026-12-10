@@ -186,10 +186,34 @@ SELECT rangisha_test.expect((
     SELECT count(*) FROM found_documents f JOIN lost_documents l
       ON l.holder_name_tokens && f.holder_name_tokens          -- word-order independent name match
     WHERE f.id = :'F1'), 1, 'name-token match ignores word order');
-INSERT INTO document_matches (id, lost_document_id, found_document_id, document_type_id, method, score, status, owner_notified_at)
-SELECT :'M1', :'L1', :'F1', document_type_id, 'EXACT_NUMBER', 1.0, 'CONFIRMED', now() FROM found_documents WHERE id = :'F1';
+-- The engine can never create a confirmed match: candidates start PENDING_REVIEW.
+SELECT rangisha_test.expect_error($$INSERT INTO rangisha.document_matches (lost_document_id, found_document_id, document_type_id, method, score, status)
+    SELECT '10000000-0000-0000-0000-000000000001', id, document_type_id, 'EXACT_NUMBER', 1.0, 'CONFIRMED'
+    FROM rangisha.found_documents WHERE id = '20000000-0000-0000-0000-000000000001'$$, 'Illegal document_match status transition');
+SELECT rangisha_test.expect_error($$INSERT INTO rangisha.document_matches (lost_document_id, found_document_id, document_type_id, method, score)
+    SELECT '10000000-0000-0000-0000-000000000001', id, document_type_id, 'SCORED', 0.2
+    FROM rangisha.found_documents WHERE id = '20000000-0000-0000-0000-000000000001'$$, 'match_min_score');
+INSERT INTO document_matches (id, lost_document_id, found_document_id, document_type_id, method, score, reasons)
+SELECT :'M1', :'L1', :'F1', document_type_id, 'EXACT_NUMBER', 0.93, '{"number": "match", "dob": true}' FROM found_documents WHERE id = :'F1';
+-- …and the system itself cannot confirm one either: a named reviewer is required.
+SELECT rangisha_test.expect_error($$UPDATE rangisha.document_matches SET status = 'CONFIRMED'
+    WHERE id = '30000000-0000-0000-0000-000000000001'$$, 'match_human_decision');
+
+RESET ROLE; SET ROLE rangisha_app;
+SELECT set_config('rangisha.actor_id', :'A', false), set_config('rangisha.actor_kind', 'citizen', false);
+SELECT rangisha_test.expect((SELECT count(*) FROM document_matches), 0, 'owner cannot see a PENDING match (no fishing)');
+SELECT rangisha_test.expect((SELECT count(*) FROM found_documents), 0, 'owner cannot see the found document before confirmation');
+
+SELECT set_config('rangisha.actor_id', :'V2', false), set_config('rangisha.actor_kind', 'staff', false);
+UPDATE document_matches SET status = 'CONFIRMED', reviewed_by_admin_id = :'V2', reviewed_at = now() WHERE id = :'M1';
+SELECT rangisha_test.expect((SELECT count(*) FROM document_matches WHERE status = 'CONFIRMED'), 1, 'reviewer confirms the match');
 UPDATE lost_documents  SET status = 'POSSIBLE_MATCH' WHERE id = :'L1';
 UPDATE found_documents SET status = 'MATCHED'        WHERE id = :'F1';
+
+SELECT set_config('rangisha.actor_id', :'A', false), set_config('rangisha.actor_kind', 'citizen', false);
+SELECT rangisha_test.expect((SELECT count(*) FROM document_matches), 1, 'owner sees the CONFIRMED match');
+RESET ROLE; SET ROLE rangisha_worker;
+UPDATE document_matches SET owner_notified_at = now() WHERE id = :'M1';
 -- A lost PASSPORT can never be matched with a found NATIONAL_ID (composite FKs).
 INSERT INTO lost_documents (id, owner_user_id, document_type_id, holder_name_enc, holder_name_tokens, lost_from, lost_to)
 SELECT '10000000-0000-0000-0000-000000000002', :'C', id, '\x03', ARRAY[sha256('uwase'::bytea)], '2026-12-01', '2026-12-02'
@@ -335,11 +359,15 @@ INSERT INTO audit_logs (actor_type, actor_user_id, action, entity_type, entity_i
     ('ADMIN', :'V1', 'image.view_original',    'document_image', :'I1', '41.186.0.10', '{}'),
     ('ADMIN', :'V2', 'recovery_request.approve','recovery_request', :'R1', '41.186.0.11', '{}'),
     ('SYSTEM', NULL, 'retention.purge',        'found_document', :'F1', NULL, '{"category":"found_images_after_return"}');
-SELECT rangisha_test.expect((SELECT max(id) FROM audit_logs), 4, 'gapless audit ids');
+SELECT set_config('rangisha.actor_id', :'V1', false), set_config('rangisha.actor_kind', 'staff', false);
+SELECT rangisha_test.expect((SELECT count(*) FROM audit_logs), 2, 'app role sees only the actor''s own audit rows');
+SELECT set_config('rangisha.actor_id', :'A', false), set_config('rangisha.actor_kind', 'citizen', false);
+SELECT rangisha_test.expect((SELECT count(*) FROM audit_logs), 0, 'citizen cannot read staff audit rows');
 SELECT rangisha_test.expect_error($$UPDATE rangisha.audit_logs SET details = '{"x":1}' WHERE id = 2$$, 'permission denied|append-only');
 RESET ROLE; SET ROLE rangisha_retention;
 SELECT rangisha_test.expect_error($$DELETE FROM rangisha.audit_logs WHERE id = 1$$, 'append-only');  -- not yet 5 years old
 RESET ROLE; SET ROLE rangisha_auditor;
+SELECT rangisha_test.expect((SELECT max(id) FROM rangisha.audit_logs), 4, 'gapless audit ids');
 SELECT rangisha_test.expect(coalesce(rangisha.verify_audit_chain(), 0), 0, 'audit chain intact');
 SELECT rangisha_test.expect_error($$SELECT * FROM rangisha.users$$, 'permission denied');  -- auditor sees no PII tables
 SELECT rangisha_test.expect((SELECT count(*) FROM rangisha_reporting.found_documents_monthly), 0,

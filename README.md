@@ -5,8 +5,9 @@ Rangisha is a lost-and-found platform for personal documents in Rwanda. People r
 | Folder | What it is |
 |---|---|
 | [`database/`](database/README.md) | PostgreSQL 16 schema: tables, status rules, role-based permissions, row-level security, a hash-chained audit log and retention rules. Includes an ER diagram and lifecycle tests. |
+| [`backend/`](backend/README.md) | Python Flask API: secure document image uploads to private Supabase Storage, short-lived signed URLs, and the document matching engine with human review. |
 | [`admin-dashboard/`](admin-dashboard/README.md) | React + TypeScript staff console for the Super Admin, Document Reviewer and Document Uploader roles, with an in-browser mock API and fictional data. |
 
-Planned: the Python Flask API that connects the two.
+Still to build in the API: sign-in (OTP and staff password + TOTP), lost and found reports, recovery requests and SMS.
 
 **Privacy:** this repository contains no real personal data or identity-document images. All sample data is fictional.

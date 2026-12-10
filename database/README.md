@@ -8,6 +8,7 @@ PostgreSQL 16 · schema `rangisha` · no image bytes in the database
 | `01_schema.sql` | `rangisha_owner` | Types, tables, keys, constraints, indexes, integrity triggers, audit chain |
 | `02_seed.sql` | `rangisha_owner` | Provinces/districts, document types, status transitions, roles & permissions, retention |
 | `03_security.sql` | `rangisha_owner` | Grants, row-level security, masked agent view, anonymised reporting views |
+| `04_images_and_matching.sql` | `rangisha_owner` | Scored matching (reasons, strength, human-only decisions), spelling-normalised name hashes, image duplicate detection, audit-log row-level security |
 | `tests/run_tests.sh` | DBA, **throwaway DB only** | Builds a fresh DB and runs `tests/lifecycle_test.sql` |
 
 ```bash
@@ -418,7 +419,23 @@ What each actor can see:
 
 ---
 
-## 7. Not in this schema (next steps)
+## 7. Changes in `04_images_and_matching.sql`
+
+Added with the Flask API's image uploads and matching engine (see `../backend/README.md`):
+
+- **Matches are always decided by a person.** The old shortcut that let an exact-number match be
+  created as `CONFIRMED` is removed. A match can only leave `PENDING_REVIEW` with a named reviewer
+  (`match_human_decision`), and the reviewer can't be the report's owner or the document's finder.
+- **Owners see only confirmed matches** (row-level security). Before, they could see pending
+  candidates, which would let someone "fish" by filing fake lost reports.
+- **Explainable scores:** `reasons` records which signals matched (codes and counts, never values),
+  `strength` is derived from the score, and dismissals need a reason.
+- **Spelling-normalised name hashes** (`holder_name_phonetic`) alongside the exact ones.
+- **Images:** a 256-bit perceptual hash and `duplicate_of_image_id` flag re-uploaded photos, and only
+  one live photo per side of a document is allowed.
+- **Audit log:** the request-time role now reads only the signed-in actor's own audit rows.
+
+## 8. Not in this schema (next steps)
 
 - Auth sessions / refresh tokens: a `sessions` table with the auth module. OTPs live in Redis with a TTL.
 - The 416 sectors: load from the official NISR administrative list.
