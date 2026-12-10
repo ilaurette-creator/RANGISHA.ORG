@@ -1,0 +1,35 @@
+/* Design tokens. Chart series and status colours were checked with the dataviz palette validator. */
+:root {
+  --brand: #0e5c4a;
+  --brand-strong: #0a4637;
+  --brand-soft: #e6f1ee;
+
+  --page: #f5f6f4;
+  --surface-1: #ffffff;
+  --surface-2: #f9faf9;
+  --ink: #191919;
+  --ink-2: #4a4a4a;
+  --ink-muted: #666666;
+  --line: #e2e4e1;
+  --grid: #e7e7e7;
+  --baseline: #c2c2c2;
+  --focus: #257de0;
+
+  --series-1: #257de0;
+  --series-2: #f47230;
+
+  --good: #0aac23;      --good-ink: #08701a;     --good-bg: #e8f7ea;
+  --warning: #fbb315;   --warning-ink: #7a5200;  --warning-bg: #fff6e0;
+  --serious: #f18a59;   --serious-ink: #9a3d0f;  --serious-bg: #fdeee6;
+  --critical: #dc3c3d;  --critical-ink: #a32021; --critical-bg: #fceaea;
+  --info-ink: #1a5ca8;  --info-bg: #e9f2fc;
+  --neutral-ink: #4a4a4a; --neutral-bg: #eff0ef;
+
+  --radius: 8px;
+  --radius-sm: 6px;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 1px 1px rgb(0 0 0 / 0.03);
+  --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.16);
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --sidebar-w: 240px;
+}
