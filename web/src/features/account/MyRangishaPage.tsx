@@ -7,9 +7,9 @@ import { Alert } from '@/components/ui/Alert';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { Empty, Loading } from '@/components/ui/States';
-import { formatDate, formatRange } from '@/lib/format';
+import { useI18n } from '@/i18n/I18nProvider';
 import { districtName, docType } from '@/lib/reference';
-import { FOUND_STATUS, LOST_STATUS, RECOVERY_STATUS } from '@/lib/status';
+import { FOUND_STATUS, LOST_STATUS, RECOVERY_STATUS, type Tone } from '@/lib/status';
 import { Reveal } from '@/motion/Reveal';
 import { PageBand } from '@/features/shared/PageBand';
 import { RecoveryForm } from './RecoveryForm';
@@ -18,6 +18,8 @@ const ACTIVE_RECOVERY = ['SUBMITTED', 'UNDER_REVIEW'];
 
 export function MyRangishaPage() {
   const { user, signOut } = useAuth();
+  const { t, errorText } = useI18n();
+  const M = t.my;
   const [tab, setTab] = useState<'lost' | 'found'>('lost');
   const lost = useQuery({
     queryKey: ['me', 'lost'], queryFn: api.myLostReports,
@@ -29,62 +31,63 @@ export function MyRangishaPage() {
 
   return (
     <>
-      <PageBand eyebrow="My Rangisha" title="Your reports"
-                lead={<>Signed in as <strong>{user?.phoneMasked}</strong>. Only you can see this page.</>} />
+      <PageBand eyebrow={M.eyebrow} title={M.title} lead={M.signedInAs(user?.phoneMasked ?? '')} />
       <div className="container page">
         {news > 0 && (
           <Reveal className="news">
             <span className="news__icon"><Icon name="sparkle" size={22} /></span>
-            <div><strong>Good news!</strong> A reviewer has confirmed a possible match for {news === 1 ? 'one of your reports' : `${news} of your reports`}.</div>
+            <div>{M.news(news)}</div>
           </Reveal>
         )}
         <div className="account-bar">
-          <div className="tabs" role="tablist" aria-label="Your reports">
+          <div className="tabs" role="tablist" aria-label={M.tabs}>
             <button role="tab" aria-selected={tab === 'lost'} onClick={() => setTab('lost')}>
-              Lost ({lost.data?.length ?? '…'})
+              {M.tabLost(String(lost.data?.length ?? '…'))}
             </button>
             <button role="tab" className="tabs__found" aria-selected={tab === 'found'} onClick={() => setTab('found')}>
-              Found ({found.data?.length ?? '…'})
+              {M.tabFound(String(found.data?.length ?? '…'))}
             </button>
           </div>
           <div className="account-bar__actions">
             <ButtonLink to={tab === 'lost' ? '/report-lost' : '/report-found'} size="sm" variant={tab === 'lost' ? 'primary' : 'green'}>
-              {tab === 'lost' ? 'Report a loss' : 'Hand in a find'}
+              {tab === 'lost' ? M.reportLoss : M.handInFind}
             </ButtonLink>
-            <Button size="sm" variant="ghost" onClick={signOut}><Icon name="logout" size={18} /> Sign out</Button>
+            <Button size="sm" variant="ghost" onClick={signOut}><Icon name="logout" size={18} /> {M.signOut}</Button>
           </div>
         </div>
 
         <div role="tabpanel" key={tab} className="report-list">
-          {tab === 'lost' && (lost.isLoading ? <Loading /> : lost.error ? <Alert tone="bad">{lost.error.message}</Alert>
+          {tab === 'lost' && (lost.isLoading ? <Loading /> : lost.error ? <Alert tone="bad">{errorText(lost.error)}</Alert>
             : lost.data?.length ? lost.data.map((r, i) => <Reveal key={r.id} delay={i * 80}><LostCard report={r} /></Reveal>)
-            : <Empty title="No lost reports">If you lose a document, report it here and we will look for it every day.</Empty>)}
-          {tab === 'found' && (found.isLoading ? <Loading /> : found.error ? <Alert tone="bad">{found.error.message}</Alert>
+            : <Empty title={M.emptyLostTitle}>{M.emptyLost}</Empty>)}
+          {tab === 'found' && (found.isLoading ? <Loading /> : found.error ? <Alert tone="bad">{errorText(found.error)}</Alert>
             : found.data?.length ? found.data.map((f, i) => <Reveal key={f.id} delay={i * 80}><FoundCard sub={f} /></Reveal>)
-            : <Empty title="Nothing handed in yet">Found a document? Hand it in and help someone get it back.</Empty>)}
+            : <Empty title={M.emptyFoundTitle}>{M.emptyFound}</Empty>)}
         </div>
       </div>
     </>
   );
 }
 
-function StatusBadge({ tone, label }: { tone: string; label: string }) {
+function StatusBadge({ tone, label }: { tone: Tone; label: string }) {
   return <span className={`badge badge--${tone}`}>{label}</span>;
 }
 
 function LostCard({ report }: { report: LostReportSummary }) {
+  const { t, formatDate, formatRange } = useI18n();
+  const M = t.my;
   const info = docType(report.documentType);
   const [claiming, setClaiming] = useState(false);
   const qc = useQueryClient();
   const close = useMutation({ mutationFn: () => api.closeLostReport(report.id), onSuccess: () => qc.invalidateQueries({ queryKey: ['me'] }) });
-  const st = LOST_STATUS[report.status];
+  const st = { tone: LOST_STATUS[report.status], label: t.status.lost[report.status] };
   return (
     <article className={`card report${report.status === 'POSSIBLE_MATCH' ? ' report--match' : ''}`}>
       <header className="report__head">
         <span className="report__icon"><Icon name={info.icon} size={24} /></span>
         <div className="report__title">
-          <h3>{info.name}{report.numberMasked && <span className="mono muted"> {report.numberMasked}</span>}</h3>
-          <span className="small muted">Ref. <span className="mono">{report.reference}</span> · Lost {formatRange(report.lostFrom, report.lostTo)}{report.districtId ? `, ${districtName(report.districtId)}` : ''}</span>
+          <h3>{t.docs[info.code].name}{report.numberMasked && <span className="mono muted"> {report.numberMasked}</span>}</h3>
+          <span className="small muted">{t.common.ref} <span className="mono">{report.reference}</span> · {M.lostOn(formatRange(report.lostFrom, report.lostTo))}{report.districtId ? `, ${districtName(report.districtId)}` : ''}</span>
         </div>
         <StatusBadge {...st} />
       </header>
@@ -92,11 +95,11 @@ function LostCard({ report }: { report: LostReportSummary }) {
       {report.match && !report.recovery && report.status === 'POSSIBLE_MATCH' && (
         <div className="match">
           <div className="match__body">
-            <h4><Icon name="sparkle" size={18} /> A document that may be yours was found</h4>
-            <p>Handed in on {formatDate(report.match.foundOn)}. It is kept safely at <strong>{report.match.collectionPoint.name}</strong>.</p>
-            <p className="small muted">To protect owners, we don&apos;t show details or photos here. Prove it is yours and a reviewer will check.</p>
+            <h4><Icon name="sparkle" size={18} /> {M.matchTitle}</h4>
+            <p>{M.matchText(formatDate(report.match.foundOn), report.match.collectionPoint.name)}</p>
+            <p className="small muted">{M.matchPrivacy}</p>
           </div>
-          {!claiming && <Button onClick={() => setClaiming(true)} arrow>Request it back</Button>}
+          {!claiming && <Button onClick={() => setClaiming(true)} arrow>{M.requestBack}</Button>}
         </div>
       )}
       {claiming && report.match && !report.recovery && <RecoveryForm report={report} onCancel={() => setClaiming(false)} />}
@@ -104,8 +107,8 @@ function LostCard({ report }: { report: LostReportSummary }) {
 
       {report.status === 'OPEN' && (
         <footer className="report__foot">
-          <span className="small muted"><Icon name="clock" size={15} /> Searching every day · active until {formatDate(report.expiresAt)}</span>
-          <Button size="sm" variant="ghost" loading={close.isPending} onClick={() => close.mutate()}>I found it myself: close report</Button>
+          <span className="small muted"><Icon name="clock" size={15} /> {M.searching(formatDate(report.expiresAt))}</span>
+          <Button size="sm" variant="ghost" loading={close.isPending} onClick={() => close.mutate()}>{M.close}</Button>
         </footer>
       )}
     </article>
@@ -115,12 +118,14 @@ function LostCard({ report }: { report: LostReportSummary }) {
 function RecoveryStatusView({ r }: { r: RecoverySummary }) {
   const order = ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'COMPLETED'];
   const idx = order.indexOf(r.status);
-  const labels = ['Request sent', 'Reviewer is verifying', 'Approved: collect it', 'Collected'];
+  const { t, formatDate } = useI18n();
+  const M = t.my;
+  const labels = M.recoverySteps;
   return (
     <div className="recovery">
       <div className="recovery__head">
-        <h4>Recovery request <span className="mono muted small">{r.reference}</span></h4>
-        <StatusBadge {...RECOVERY_STATUS[r.status]} />
+        <h4>{M.recoveryTitle} <span className="mono muted small">{r.reference}</span></h4>
+        <StatusBadge tone={RECOVERY_STATUS[r.status]} label={t.status.recovery[r.status]} />
       </div>
       {idx >= 0 && (
         <ol className="timeline">
@@ -133,31 +138,32 @@ function RecoveryStatusView({ r }: { r: RecoverySummary }) {
         </ol>
       )}
       {r.status === 'APPROVED' && r.pickup && (
-        <Alert tone="good" title="Your document is ready to collect">
-          Go to <strong>{r.pickup.collectionPoint.name}</strong> ({r.pickup.collectionPoint.address}, {r.pickup.collectionPoint.hours}) before {formatDate(r.pickup.expiresAt)}.
-          Bring an identity document if you have one. Your pickup code was sent by SMS to {r.pickup.codeSentTo}: only show it to the officer at the counter.
+        <Alert tone="good" title={M.readyTitle}>
+          {M.ready({ ...r.pickup.collectionPoint, until: formatDate(r.pickup.expiresAt), phone: r.pickup.codeSentTo })}
         </Alert>
       )}
-      {r.status === 'INFO_REQUESTED' && <Alert tone="warn" title="The reviewer needs more information">{r.message}</Alert>}
-      {r.status === 'REJECTED' && <Alert tone="bad" title="Not approved">{r.message ?? 'The answers did not match the document.'}</Alert>}
+      {r.status === 'INFO_REQUESTED' && <Alert tone="warn" title={M.infoTitle}>{r.message}</Alert>}
+      {r.status === 'REJECTED' && <Alert tone="bad" title={M.rejectedTitle}>{r.message ?? M.rejected}</Alert>}
     </div>
   );
 }
 
 function FoundCard({ sub }: { sub: FoundSubmissionSummary }) {
+  const { t, formatDate } = useI18n();
+  const M = t.my;
   const info = docType(sub.documentType);
   const order = ['SUBMITTED', 'UNDER_REVIEW', 'AVAILABLE', 'MATCHED', 'RETURNED'];
   const idx = sub.status === 'RECOVERY_REQUESTED' ? 3 : order.indexOf(sub.status);
-  const labels = ['Reported', 'Photos being checked', 'Looking for the owner', 'Owner found', 'Returned'];
+  const labels = M.foundSteps;
   return (
     <article className="card report">
       <header className="report__head">
         <span className="report__icon report__icon--green"><Icon name={info.icon} size={24} /></span>
         <div className="report__title">
-          <h3>{info.name}</h3>
-          <span className="small muted">Ref. <span className="mono">{sub.reference}</span> · Found {formatDate(sub.foundOn)}, {districtName(sub.districtId)}</span>
+          <h3>{t.docs[info.code].name}</h3>
+          <span className="small muted">{t.common.ref} <span className="mono">{sub.reference}</span> · {M.foundOn(formatDate(sub.foundOn), districtName(sub.districtId))}</span>
         </div>
-        <StatusBadge {...FOUND_STATUS[sub.status]} />
+        <StatusBadge tone={FOUND_STATUS[sub.status]} label={t.status.found[sub.status]} />
       </header>
       {idx >= 0 && (
         <ol className="timeline timeline--row">
@@ -170,8 +176,8 @@ function FoundCard({ sub }: { sub: FoundSubmissionSummary }) {
         </ol>
       )}
       <footer className="report__foot">
-        <span className="small muted"><Icon name="building" size={15} /> {sub.handedIn ? 'Handed in at' : 'Hand it in at'} {sub.collectionPoint.name}</span>
-        {!sub.handedIn && <span className="badge badge--warn">Not handed in yet</span>}
+        <span className="small muted"><Icon name="building" size={15} /> {sub.handedIn ? M.handedInAt(sub.collectionPoint.name) : M.handInAt(sub.collectionPoint.name)}</span>
+        {!sub.handedIn && <span className="badge badge--warn">{M.notHandedIn}</span>}
       </footer>
     </article>
   );

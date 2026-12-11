@@ -7,8 +7,11 @@ import { StationArt } from '@/illustrations/StationArt';
 import { DISTRICTS, PROVINCES, districtName } from '@/lib/reference';
 import { Reveal } from '@/motion/Reveal';
 import { PageBand } from '@/features/shared/PageBand';
+import { useI18n } from '@/i18n/I18nProvider';
 
 export function CollectionPointsPage() {
+  const { t } = useI18n();
+  const P = t.points;
   const [province, setProvince] = useState(0);
   const [query, setQuery] = useState('');
   const { data, isLoading } = useQuery({ queryKey: ['points', 0], queryFn: () => api.collectionPoints() });
@@ -20,22 +23,21 @@ export function CollectionPointsPage() {
   });
   return (
     <>
-      <PageBand eyebrow="Collection points" title="Where to hand in and collect" art={<StationArt />}
-                lead="Partner police stations and sector offices keep found documents safe and check identity before giving them back." />
+      <PageBand eyebrow={P.eyebrow} title={P.title} art={<StationArt />} lead={P.lead} />
       <div className="container page">
         <div className="filters">
           <label className="search">
             <Icon name="search" />
-            <span className="sr-only">Search by name or district</span>
-            <input className="input" placeholder="Search by name or district" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <span className="sr-only">{P.search}</span>
+            <input className="input" placeholder={P.search} value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
-          <div className="chips" role="group" aria-label="Province">
-            {[{ id: 0, name: 'All' }, ...PROVINCES].map((p) => (
-              <button key={p.id} className="chip" aria-pressed={province === p.id} onClick={() => setProvince(p.id)}>{p.name}</button>
+          <div className="chips" role="group" aria-label={P.province}>
+            {[{ id: 0 }, ...PROVINCES].map((p) => (
+              <button key={p.id} className="chip" aria-pressed={province === p.id} onClick={() => setProvince(p.id)}>{t.provinces[p.id]}</button>
             ))}
           </div>
         </div>
-        {import.meta.env.VITE_USE_MOCK_API !== 'false' && <p className="demo-note" style={{ marginBottom: 16 }}><Icon name="info" size={16} /> Demo list: partner agreements are still being set up</p>}
+        {import.meta.env.VITE_USE_MOCK_API !== 'false' && <p className="demo-note" style={{ marginBottom: 16 }}><Icon name="info" size={16} /> {P.demo}</p>}
         {isLoading ? <Loading /> : list.length ? (
           <ul className="points-grid">
             {list.map((p, i) => (
@@ -44,13 +46,13 @@ export function CollectionPointsPage() {
                   <Icon name={p.type === 'POLICE_STATION' ? 'building' : 'landmark'} />
                 </span>
                 <h3>{p.name}</h3>
-                <span className="badge badge--neutral">{p.type === 'POLICE_STATION' ? 'Police station' : 'Sector office'}</span>
+                <span className="badge badge--neutral">{t.pointType[p.type]}</span>
                 <p className="small"><Icon name="pin" size={15} /> {p.address}, {districtName(p.districtId)}</p>
                 <p className="small"><Icon name="clock" size={15} /> {p.hours}</p>
               </Reveal>
             ))}
           </ul>
-        ) : <Empty title="No collection point found">Try another search or province.</Empty>}
+        ) : <Empty title={P.emptyTitle}>{P.empty}</Empty>}
       </div>
     </>
   );

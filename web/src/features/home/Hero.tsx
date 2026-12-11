@@ -7,9 +7,12 @@ import { SpecimenCard } from '@/illustrations/SpecimenCard';
 import { Sun } from '@/illustrations/Sun';
 import { useScrollFrame } from '@/motion/hooks';
 import { Reveal } from '@/motion/Reveal';
+import { useI18n } from '@/i18n/I18nProvider';
 
 /** The hills move at different speeds as you scroll (parallax), and the art floats. */
 export function Hero() {
+  const { t } = useI18n();
+  const h = t.hero;
   const back = useRef<HTMLDivElement>(null);
   const mid = useRef<HTMLDivElement>(null);
   const art = useRef<HTMLDivElement>(null);
@@ -35,21 +38,20 @@ export function Hero() {
 
       <div className="container hero__inner">
         <div>
-          <Reveal><span className="eyebrow">Free · Private · Nationwide</span></Reveal>
+          <Reveal><span className="eyebrow">{h.eyebrow}</span></Reveal>
           <Reveal delay={80}>
-            <h1 id="hero-title">Lost your ID? <br />Found someone&apos;s? <span className="highlight">Rangisha</span> brings it home.</h1>
+            <h1 id="hero-title">{h.title}</h1>
           </Reveal>
           <Reveal delay={160}>
-            <p className="lead">Report a lost document or hand in one you found. Trained reviewers check every match, and documents
-              are returned safely at partner police stations and sector offices.</p>
+            <p className="lead">{h.lead}</p>
           </Reveal>
           <Reveal delay={240} className="hero__ctas">
-            <ButtonLink to="/report-lost" arrow><Icon name="search" size={19} /> I lost a document</ButtonLink>
-            <ButtonLink to="/report-found" variant="green" arrow><Icon name="heartHand" size={19} /> I found a document</ButtonLink>
+            <ButtonLink to="/report-lost" arrow><Icon name="search" size={19} /> {t.nav.lost}</ButtonLink>
+            <ButtonLink to="/report-found" variant="green" arrow><Icon name="heartHand" size={19} /> {t.nav.found}</ButtonLink>
           </Reveal>
           <Reveal delay={320} className="hero__meta">
-            <span><Icon name="lock" size={18} /> Your details are never public</span>
-            <span><Icon name="phone" size={18} /> Works with MTN and Airtel</span>
+            <span><Icon name="lock" size={18} /> {h.private}</span>
+            <span><Icon name="phone" size={18} /> {h.operators}</span>
           </Reveal>
         </div>
 
@@ -61,7 +63,7 @@ export function Hero() {
             <svg viewBox="0 0 56 70"><path d="M28 68S6 42 6 26a22 22 0 0 1 44 0c0 16-22 42-22 42z" fill="#1e6b43" /><circle cx="28" cy="26" r="9" fill="#fad201" /></svg>
             <span className="art-pin__ping" />
           </div>
-          <div className="art-bubble"><strong>SMS · Rangisha</strong>A document that may be yours has been found. Sign in to Rangisha to continue.</div>
+          <div className="art-bubble"><strong>{h.smsTitle}</strong>{h.sms}</div>
         </div>
       </div>
     </section>

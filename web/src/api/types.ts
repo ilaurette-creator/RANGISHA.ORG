@@ -9,10 +9,13 @@ export type DocumentTypeCode =
 export interface ApiErrorBody { status: number; code: string; message: string; fields?: Record<string, string> }
 
 // ---------- auth (phone OTP)
-export interface OtpRequestInput { phone: string; privacyConsent: boolean; privacyNoticeVersion: string }
+/** Saved as users.preferred_language: SMS messages (including the code itself) are sent in it. */
+export type Language = 'rw' | 'en';
+export interface OtpRequestInput { phone: string; privacyConsent: boolean; privacyNoticeVersion: string; language: Language }
 export interface OtpChallenge { challengeId: string; phoneMasked: string; expiresInSeconds: number; resendAfterSeconds: number }
 export interface OtpVerifyInput { challengeId: string; code: string }
-export interface Citizen { id: string; phoneMasked: string; operator: 'MTN' | 'AIRTEL' }
+export interface Citizen { id: string; phoneMasked: string; operator: 'MTN' | 'AIRTEL'; language: Language }
+export interface PreferencesInput { language: Language }
 export interface SessionResponse { accessToken: string; expiresInSeconds: number; user: Citizen }
 
 // ---------- public

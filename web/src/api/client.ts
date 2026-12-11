@@ -1,5 +1,6 @@
 import type { ApiErrorBody, SessionResponse } from './types';
 import { env } from '@/config/env';
+import { langStore } from '@/i18n/lang';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string, public fields?: Record<string, string>) {
@@ -79,7 +80,8 @@ export async function request<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', pa
   const query = new URLSearchParams();
   for (const [k, v] of Object.entries(opts.query ?? {})) if (v !== undefined && v !== '') query.set(k, String(v));
   const send = () => {
-    const headers: Record<string, string> = { 'X-Requested-With': 'XMLHttpRequest' };
+    // The server words its own messages (and its SMS) in the reader's language.
+    const headers: Record<string, string> = { 'X-Requested-With': 'XMLHttpRequest', 'Accept-Language': langStore.get() };
     const token = tokenStore.get();
     if (token) headers.Authorization = `Bearer ${token}`;
     return transport({ method, path, query, body: opts.body, headers });

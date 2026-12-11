@@ -1,6 +1,6 @@
 # Rangisha citizen website
 
-The public site where people report a lost document, hand in one they found, and follow their reports until the document is back in their hands. It is built with React, TypeScript and Vite.
+The public site where people report a lost document, hand in one they found, and follow their reports until the document is back in their hands. It is built with React, TypeScript and Vite, and works in **Kinyarwanda and English**.
 
 Staff work in a separate app, [`../admin-dashboard`](../admin-dashboard/README.md). The API is in [`../backend`](../backend/README.md).
 
@@ -26,6 +26,22 @@ Other commands:
 | `npm run preview` | Serves the last build with the production security headers |
 
 Demo changes are kept in the browser tab's session storage and disappear when the tab closes.
+
+## Languages: Kinyarwanda and English
+
+Every page, message and error is available in both languages. People switch with the **RW | EN** button in the header (it stays visible on phones, outside the menu).
+
+- **Which language opens first:** a `?lang=rw` or `?lang=en` link wins (useful in SMS links), then the choice saved on that phone or computer, then Kinyarwanda if the browser lists it, otherwise English.
+- **SMS follow the choice:** the language is sent with the code request and saved on the account (`users.preferred_language`), so the code and later updates arrive in that language. Switching while signed in updates it (`PATCH /me/preferences`).
+- **Server text:** every request carries `Accept-Language`, so the API can word its own text (collection point names, opening hours, messages from reviewers) in the same language. The demo API does this for collection points.
+- **Dates** use Kinyarwanda month names (`11 Ukuboza 2026`).
+- **Errors are codes, not sentences.** Checks in `lib/validation.ts` return codes such as `NAME_TWO_WORDS` or `TEXT_TOO_LONG:300`, and the page words them in the reader's language. The API should return the same codes in its field errors.
+
+All text lives in `src/i18n/en.tsx` and `src/i18n/rw.tsx`. TypeScript and a test check that both files have exactly the same entries, so a missing translation fails the build.
+
+> **The Kinyarwanda text is a draft.** It must be reviewed by a native speaker, ideally someone who knows the words used by Irembo, NIDA and the Rwanda National Police, before launch. Pay special attention to legal wording on the privacy page.
+
+To add French later: copy `en.tsx` to `fr.tsx`, translate it, and add `'fr'` to `LANGS` in `src/i18n/lang.ts` (the database already allows `fr`).
 
 ## What people can do
 
@@ -99,6 +115,7 @@ src/
 │   └── layout/     SiteHeader, SiteFooter, SiteLayout
 ├── illustrations/  SVG art: Hills, Sun, Phone, SpecimenCard, StationArt, PrivacyArt, SmallArt
 ├── motion/         Reveal, CountUp, scroll hooks (all respect reduced motion)
+├── i18n/           en.tsx and rw.tsx (all text), I18nProvider (useI18n), lang.ts (choosing and saving the language)
 ├── features/       one folder per page: home, auth, lost, found, account, points, privacy, errors,
 │                   and shared/ for form pieces used by both report forms
 ├── lib/            phone numbers, dates, validation, document types, districts, status labels
@@ -109,6 +126,6 @@ Pages use the shared components; shared components never import from `features/`
 
 ## Not done yet
 
-- **Kinyarwanda and French.** The text is English only. Translations should be written by native speakers, not machine-translated.
-- **The real API endpoints** for sign-in, lost reports, found documents and recovery requests. The backend currently has the image upload and matching endpoints. This site follows the contract in `src/api/types.ts`.
+- **A native-speaker review of the Kinyarwanda text**, and French if you want it.
+- **The real API endpoints** for sign-in, lost reports, found documents, recovery requests and language preferences. The backend currently has the image upload and matching endpoints. This site follows the contract in `src/api/types.ts`.
 - **Collection points and statistics** are sample data until the partner agreements are signed.

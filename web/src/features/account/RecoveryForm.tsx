@@ -8,9 +8,12 @@ import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
 import { docType } from '@/lib/reference';
 import { dateOfBirthError, freeTextError } from '@/lib/validation';
+import { useI18n } from '@/i18n/I18nProvider';
 
 /** The owner answers questions only they should know. A reviewer checks the answers against the document. */
 export function RecoveryForm({ report, onCancel }: { report: LostReportSummary; onCancel: () => void }) {
+  const { t, errorText } = useI18n();
+  const R = t.recovery;
   const info = docType(report.documentType);
   const qc = useQueryClient();
   const [dob, setDob] = useState('');
@@ -28,8 +31,8 @@ export function RecoveryForm({ report, onCancel }: { report: LostReportSummary; 
 
   function submit() {
     const e: Record<string, string | undefined> = {
-      dateOfBirth: info.hasDob ? (dob ? dateOfBirthError(dob) : 'Enter the date of birth on the document.') : undefined,
-      numberLast4: last4 && !/^[A-Za-z0-9]{4}$/.test(last4) ? 'Type exactly 4 characters.' : undefined,
+      dateOfBirth: info.hasDob ? (dob ? dateOfBirthError(dob) : 'DOB_REQUIRED') : undefined,
+      numberLast4: last4 && !/^[A-Za-z0-9]{4}$/.test(last4) ? 'LAST4_EXACT' : undefined,
       distinguishingDetail: freeTextError(detail, 200),
     };
     const clean = Object.fromEntries(Object.entries(e).filter(([, v]) => v)) as Record<string, string>;
@@ -39,26 +42,25 @@ export function RecoveryForm({ report, onCancel }: { report: LostReportSummary; 
 
   return (
     <div className="recovery-form step-enter">
-      <h4>Prove it is yours</h4>
-      <p className="small muted">A reviewer compares your answers with the document. Wrong answers are recorded, so please answer carefully.</p>
+      <h4>{R.title}</h4>
+      <p className="small muted">{R.lead}</p>
       <div className="grid-2">
         {info.hasDob && (
-          <Field label="Date of birth on the document" error={errors.dateOfBirth}>
+          <Field label={R.dob} error={errors.dateOfBirth}>
             <input className="input" type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
           </Field>
         )}
-        <Field label="Last 4 characters of the number" optional error={errors.numberLast4}>
+        <Field label={R.last4} optional error={errors.numberLast4}>
           <input className="input mono" maxLength={4} autoComplete="off" value={last4} onChange={(e) => setLast4(e.target.value.toUpperCase())} />
         </Field>
       </div>
-      <Field label="Something only the owner would know" optional error={errors.distinguishingDetail}
-             hint="For example: the place of issue, a mark on the card, or what was in the same wallet.">
+      <Field label={R.detail} optional error={errors.distinguishingDetail} hint={R.detailHint}>
         <textarea className="textarea" maxLength={200} value={detail} onChange={(e) => setDetail(e.target.value)} />
       </Field>
-      {m.error && !Object.keys(errors).length && <Alert tone="bad">{m.error.message}</Alert>}
+      {m.error && !Object.keys(errors).length && <Alert tone="bad">{errorText(m.error)}</Alert>}
       <div className="form-actions">
-        <Button variant="ghost" onClick={onCancel}>Cancel</Button>
-        <Button loading={m.isPending} onClick={submit}>Send my request</Button>
+        <Button variant="ghost" onClick={onCancel}>{t.common.cancel}</Button>
+        <Button loading={m.isPending} onClick={submit}>{R.send}</Button>
       </div>
     </div>
   );

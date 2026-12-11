@@ -1,38 +1,27 @@
 import type { DocumentTypeCode } from '@/api/types';
 import type { IconName } from '@/components/ui/Icon';
 
+/** Non-text facts about each document type. Names, blurbs and hints are in src/i18n (t.docs). */
 export interface DocumentTypeInfo {
-  code: DocumentTypeCode; name: string; nameRw: string; icon: IconName; blurb: string;
-  numberLabel: string; numberHint: string; numberPattern?: RegExp; lastFourOnly?: boolean; hasDob: boolean;
+  code: DocumentTypeCode; icon: IconName; numberPattern?: RegExp; lastFourOnly?: boolean; hasDob: boolean;
 }
 
 export const DOCUMENT_TYPES: DocumentTypeInfo[] = [
-  { code: 'NATIONAL_ID', name: 'National ID', nameRw: 'Indangamuntu', icon: 'idCard', blurb: 'Indangamuntu, the 16-digit national identity card.',
-    numberLabel: 'ID number', numberHint: '16 digits, printed on the front.', numberPattern: /^\d{16}$/, hasDob: true },
-  { code: 'PASSPORT', name: 'Passport', nameRw: 'Pasiporo', icon: 'passport', blurb: 'Rwandan or foreign passports. Checked by two reviewers.',
-    numberLabel: 'Passport number', numberHint: '6–9 letters and digits.', numberPattern: /^[A-Z0-9]{6,9}$/, hasDob: true },
-  { code: 'DRIVING_LICENCE', name: 'Driving licence', nameRw: 'Uruhushya rwo gutwara', icon: 'car', blurb: 'Issued by the Rwanda National Police.',
-    numberLabel: 'Licence number', numberHint: 'As printed on the licence.', hasDob: true },
-  { code: 'HEALTH_INSURANCE', name: 'Health insurance card', nameRw: "Ikarita y'ubwishingizi", icon: 'health', blurb: 'RSSB, Mutuelle de santé and private insurers.',
-    numberLabel: 'Card number', numberHint: 'As printed on the card.', hasDob: true },
-  { code: 'BIRTH_CERTIFICATE', name: 'Birth certificate', nameRw: "Icyemezo cy'amavuko", icon: 'scroll', blurb: 'Issued by the civil registry at the sector.',
-    numberLabel: 'Certificate number', numberHint: 'If there is one.', hasDob: true },
-  { code: 'STUDENT_CARD', name: 'Student card', nameRw: "Ikarita y'umunyeshuri", icon: 'cap', blurb: 'School and university cards.',
-    numberLabel: 'Student number', numberHint: 'As printed on the card.', hasDob: false },
-  { code: 'WORK_ID', name: 'Work ID card', nameRw: "Ikarita y'akazi", icon: 'briefcase', blurb: 'Staff cards from employers.',
-    numberLabel: 'Staff number', numberHint: 'As printed on the card.', hasDob: false },
-  { code: 'BANK_CARD', name: 'Bank card', nameRw: 'Ikarita ya banki', icon: 'creditCard', blurb: 'Only the last 4 digits, never the full card number.',
-    numberLabel: 'Last 4 digits', numberHint: 'Only the last 4 digits. Never type the full card number.', numberPattern: /^\d{4}$/, lastFourOnly: true, hasDob: false },
-  { code: 'OTHER', name: 'Other document', nameRw: 'Indi nyandiko', icon: 'file', blurb: 'Certificates, permits and other personal documents.',
-    numberLabel: 'Document number', numberHint: 'If there is one.', hasDob: false },
+  { code: 'NATIONAL_ID', icon: 'idCard', numberPattern: /^\d{16}$/, hasDob: true },
+  { code: 'PASSPORT', icon: 'passport', numberPattern: /^[A-Z0-9]{6,9}$/, hasDob: true },
+  { code: 'DRIVING_LICENCE', icon: 'car', hasDob: true },
+  { code: 'HEALTH_INSURANCE', icon: 'health', hasDob: true },
+  { code: 'BIRTH_CERTIFICATE', icon: 'scroll', hasDob: true },
+  { code: 'STUDENT_CARD', icon: 'cap', hasDob: false },
+  { code: 'WORK_ID', icon: 'briefcase', hasDob: false },
+  { code: 'BANK_CARD', icon: 'creditCard', numberPattern: /^\d{4}$/, lastFourOnly: true, hasDob: false },
+  { code: 'OTHER', icon: 'file', hasDob: false },
 ];
 
 export const docType = (code: DocumentTypeCode) => DOCUMENT_TYPES.find((d) => d.code === code)!;
 
-export const PROVINCES = [
-  { id: 1, name: 'Kigali City' }, { id: 2, name: 'Southern Province' }, { id: 3, name: 'Western Province' },
-  { id: 4, name: 'Northern Province' }, { id: 5, name: 'Eastern Province' },
-];
+/** Province ids; names are in t.provinces. */
+export const PROVINCES = [1, 2, 3, 4, 5].map((id) => ({ id }));
 
 export const DISTRICTS: { id: number; provinceId: number; name: string }[] = [
   [11, 1, 'Nyarugenge'], [12, 1, 'Gasabo'], [13, 1, 'Kicukiro'],

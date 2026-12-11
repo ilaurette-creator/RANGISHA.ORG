@@ -1,10 +1,12 @@
 import { useEffect } from 'react';
+import { useI18n } from '@/i18n/I18nProvider';
 import { Hero } from './Hero';
 import { HowItWorks } from './HowItWorks';
 import { DocumentTypes, Faq, FinalCta, Impact, PointsPreview, PrivacyBand, TrustStrip } from './Sections';
 
 export function HomePage() {
-  useEffect(() => { document.title = 'Rangisha: lost and found documents in Rwanda'; }, []);
+  const { t } = useI18n();
+  useEffect(() => { document.title = t.meta.title; }, [t]);
   return (
     <>
       <Hero />

@@ -21,8 +21,8 @@ describe('phone', () => {
 
 describe('document numbers', () => {
   it('accepts a 16-digit national ID with spaces', () => expect(documentNumberError('NATIONAL_ID', '1 1990 8 0012345 6 78')).toBeUndefined());
-  it('rejects a short national ID', () => expect(documentNumberError('NATIONAL_ID', '12345')).toMatch(/16 digits/));
-  it('refuses a full bank card number', () => expect(documentNumberError('BANK_CARD', '4111 1111 1111 1111')).toMatch(/Never share/));
+  it('rejects a short national ID', () => expect(documentNumberError('NATIONAL_ID', '12345')).toBe('NUMBER_PATTERN:NATIONAL_ID'));
+  it('refuses a full bank card number', () => expect(documentNumberError('BANK_CARD', '4111 1111 1111 1111')).toBe('NUMBER_FULL_CARD'));
   it('accepts last 4 of a bank card', () => expect(documentNumberError('BANK_CARD', '1111')).toBeUndefined());
   it('optional when empty', () => expect(documentNumberError('PASSPORT', '')).toBeUndefined());
 });
@@ -36,13 +36,13 @@ describe('other fields', () => {
   it('checks dates', () => {
     const today = todayKigali();
     expect(dateOfBirthError(addDays(today, 1))).toBeTruthy();
-    expect(pastDateError(addDays(today, 1), 'the date')).toMatch(/future/);
-    expect(pastDateError(addDays(today, -400), 'the date')).toMatch(/last/);
-    expect(pastDateError(today, 'the date')).toBeUndefined();
+    expect(pastDateError(addDays(today, 1))).toBe('DATE_FUTURE');
+    expect(pastDateError(addDays(today, -400))).toBe('DATE_TOO_OLD:12');
+    expect(pastDateError(today)).toBeUndefined();
   });
   it('keeps numbers out of free text', () => {
     expect(freeTextError('Near the bus stop in Nyabugogo', 200)).toBeUndefined();
-    expect(freeTextError('my ID is 1199080012345678', 200)).toBeTruthy();
+    expect(freeTextError('my ID is 1199080012345678', 200)).toBe('TEXT_NUMBERS');
     expect(freeTextError('call 0788 123 456', 200)).toBeTruthy();
   });
 });

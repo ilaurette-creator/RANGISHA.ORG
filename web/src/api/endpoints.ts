@@ -1,7 +1,7 @@
 import { request } from './client';
 import type {
   CollectionPoint, FoundSubmissionInput, FoundSubmissionSummary, ImageUploadResult, LostReportInput, LostReportSummary,
-  OtpChallenge, OtpRequestInput, OtpVerifyInput, PublicStats, RecoveryRequestInput, RecoverySummary, SessionResponse,
+  Citizen, OtpChallenge, OtpRequestInput, OtpVerifyInput, PreferencesInput, PublicStats, RecoveryRequestInput, RecoverySummary, SessionResponse,
 } from './types';
 
 export const api = {
@@ -9,6 +9,7 @@ export const api = {
   requestOtp: (body: OtpRequestInput) => request<OtpChallenge>('POST', '/auth/otp/request', { body, skipRefresh: true }),
   verifyOtp: (body: OtpVerifyInput) => request<SessionResponse>('POST', '/auth/otp/verify', { body, skipRefresh: true }),
   logout: () => request<void>('POST', '/auth/logout', { skipRefresh: true }),
+  updatePreferences: (body: PreferencesInput) => request<Citizen>('PATCH', '/me/preferences', { body }),
 
   // public
   stats: () => request<PublicStats>('GET', '/public/stats'),

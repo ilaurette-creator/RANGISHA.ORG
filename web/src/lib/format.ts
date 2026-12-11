@@ -1,13 +1,19 @@
-const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+import type { Lang } from '@/i18n/lang';
 
-export function formatDate(iso: string | null | undefined): string {
+const DATE_EN = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+// Browsers have little or no Kinyarwanda date data, so the month names are spelled out here.
+const MONTHS_RW = ['Mutarama', 'Gashyantare', 'Werurwe', 'Mata', 'Gicurasi', 'Kamena',
+  'Nyakanga', 'Kanama', 'Nzeri', 'Ukwakira', 'Ugushyingo', 'Ukuboza'];
+
+export function formatDate(iso: string | null | undefined, lang: Lang = 'en'): string {
   if (!iso) return '—';
   const d = new Date(iso.length === 10 ? `${iso}T12:00:00` : iso);
-  return Number.isNaN(d.getTime()) ? '—' : DATE.format(d);
+  if (Number.isNaN(d.getTime())) return '—';
+  return lang === 'rw' ? `${d.getDate()} ${MONTHS_RW[d.getMonth()]} ${d.getFullYear()}` : DATE_EN.format(d);
 }
 
-export function formatRange(from: string, to: string): string {
-  return from === to ? formatDate(from) : `${formatDate(from)} – ${formatDate(to)}`;
+export function formatRange(from: string, to: string, lang: Lang = 'en'): string {
+  return from === to ? formatDate(from, lang) : `${formatDate(from, lang)} – ${formatDate(to, lang)}`;
 }
 
 /** Today's date in Kigali (UTC+2, no daylight saving) as YYYY-MM-DD. */

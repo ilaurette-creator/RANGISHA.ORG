@@ -36,6 +36,26 @@ describe('mock citizen API', () => {
     const t = await signIn();
     const r = await call('POST', '/me/lost-reports', { documentType: 'BANK_CARD', documentNumber: '4111111111111111', holderName: 'Uwase Marie', lostFrom: '2026-12-01', lostTo: '2026-12-01' }, t);
     expect(r.status).toBe(422);
+    // Field errors are codes, so the page can word them in Kinyarwanda or English.
+    expect((r.data as { fields: Record<string, string> }).fields.documentNumber).toBe('NUMBER_FULL_CARD');
+  });
+
+  it('answers in Kinyarwanda when asked (Accept-Language)', async () => {
+    const rw = await handleMockRequest({ method: 'GET', path: '/public/collection-points', query: new URLSearchParams(), headers: { 'Accept-Language': 'rw' } });
+    const names = (rw.data as { name: string; hours: string }[]).map((p) => p.name);
+    expect(names).toContain('Sitasiyo ya Polisi ya Nyarugenge');
+    expect(names).toContain('Ibiro by’Umurenge wa Nyamirambo');
+    const en = await call('GET', '/public/collection-points');
+    expect((en.data as { name: string }[])[0]!.name).toBe('Nyarugenge Police Station');
+  });
+
+  it('saves the language chosen at sign-in and when it changes', async () => {
+    const ch = (await call('POST', '/auth/otp/request', { phone: '0733 222 111', privacyConsent: true, language: 'en' })).data as { challengeId: string };
+    const s = (await call('POST', '/auth/otp/verify', { challengeId: ch.challengeId, code: DEMO_OTP })).data as { accessToken: string; user: { language: string } };
+    expect(s.user.language).toBe('en');
+    const u = await call('PATCH', '/me/preferences', { language: 'rw' }, s.accessToken);
+    expect((u.data as { language: string }).language).toBe('rw');
+    expect((await call('PATCH', '/me/preferences', { language: 'fr' }, s.accessToken)).status).toBe(422);
   });
 
   it('lets the owner request recovery of a confirmed match', async () => {

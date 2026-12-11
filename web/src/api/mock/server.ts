@@ -7,7 +7,7 @@
 // All data is fictional. Nothing here is a security boundary.
 
 import type {
-  CollectionPoint, FoundSubmissionInput, FoundSubmissionSummary, LostReportInput,
+  CollectionPoint, Language, PreferencesInput, FoundSubmissionInput, FoundSubmissionSummary, LostReportInput,
   LostReportSummary, OtpRequestInput, OtpVerifyInput, RecoveryRequestInput, RecoverySummary,
 } from '@/api/types';
 import type { TransportRequest, TransportResponse } from '@/api/client';
@@ -53,12 +53,12 @@ const POINTS: CollectionPoint[] = [
 interface DbLost { summary: LostReportSummary; ownerId: string; numberKey: string | null; recoveryAt?: number }
 interface DbFound { summary: FoundSubmissionSummary; finderId: string }
 interface Db {
-  citizens: Record<string, { id: string; phone: string }>;          // by E.164 phone
+  citizens: Record<string, { id: string; phone: string; language?: Language }>;          // by E.164 phone
   lost: DbLost[];
   found: DbFound[];
   seq: number;
 }
-interface Challenge { id: string; phone: string; expiresAt: number; attempts: number }
+interface Challenge { id: string; phone: string; expiresAt: number; attempts: number; language: Language }
 
 const challenges = new Map<string, Challenge>();
 const otpRequests = new Map<string, number[]>();
@@ -130,11 +130,11 @@ function citizenFromToken(headers: Record<string, string>) {
   if (!c) throw new HttpError(401, 'UNAUTHORIZED', 'Please sign in again.');
   return c;
 }
-function session(c: { id: string; phone: string }) {
+function session(c: { id: string; phone: string; language?: Language }) {
   const accessToken = uid('tok_');
   tokens.set(accessToken, { citizenId: c.id, expiresAt: Date.now() + 15 * MIN });
   try { sessionStorage.setItem(`${STORE_KEY}.refresh`, c.id); } catch { /* ignore */ }
-  return { accessToken, expiresInSeconds: 900, user: { id: c.id, phoneMasked: maskPhone(c.phone), operator: operatorOf(c.phone)! } };
+  return { accessToken, expiresInSeconds: 900, user: { id: c.id, phoneMasked: maskPhone(c.phone), operator: operatorOf(c.phone)!, language: c.language ?? 'rw' } };
 }
 function bodyOf<T>(req: TransportRequest): T {
   if (req.body && typeof req.body === 'object' && !(req.body instanceof FormData)) return req.body as T;
@@ -171,12 +171,12 @@ const routes: [string, RegExp, Handler][] = [
   ['POST', /^\/auth\/otp\/request$/, (req) => {
     const b = bodyOf<OtpRequestInput>(req);
     const phone = normaliseRwandaPhone(b.phone ?? '');
-    if (!phone) throw new HttpError(422, 'VALIDATION', 'Enter a Rwandan MTN or Airtel number.', { phone: 'Enter a Rwandan MTN or Airtel number, like 078 123 4567.' });
-    if (!b.privacyConsent) throw new HttpError(422, 'VALIDATION', 'Please accept the privacy notice.', { privacyConsent: 'Please accept the privacy notice to continue.' });
+    if (!phone) throw new HttpError(422, 'VALIDATION', 'Enter a Rwandan MTN or Airtel number.', { phone: 'PHONE_INVALID' });
+    if (!b.privacyConsent) throw new HttpError(422, 'VALIDATION', 'Please accept the privacy notice.', { privacyConsent: 'CONSENT_REQUIRED' });
     const recent = (otpRequests.get(phone) ?? []).filter((t) => t > Date.now() - 10 * MIN);
     if (recent.length >= 3) throw new HttpError(429, 'TOO_MANY_CODES', 'Too many codes requested. Wait 10 minutes and try again.');
     otpRequests.set(phone, [...recent, Date.now()]);
-    const ch: Challenge = { id: uid('otp_'), phone, expiresAt: Date.now() + 5 * MIN, attempts: 0 };
+    const ch: Challenge = { id: uid('otp_'), phone, expiresAt: Date.now() + 5 * MIN, attempts: 0, language: b.language === 'en' ? 'en' : 'rw' };
     challenges.set(ch.id, ch);
     return { challengeId: ch.id, phoneMasked: maskPhone(phone), expiresInSeconds: 300, resendAfterSeconds: 30 };
   }],
@@ -189,6 +189,7 @@ const routes: [string, RegExp, Handler][] = [
     if (b.code !== DEMO_OTP) throw new HttpError(422, 'WRONG_CODE', `That code is not right. ${5 - ch.attempts} tries left.`);
     challenges.delete(ch.id);
     db.citizens[ch.phone] ??= { id: uid('cit_'), phone: ch.phone };
+    db.citizens[ch.phone]!.language = ch.language;        // SMS go out in the language used to sign in
     save();
     return session(db.citizens[ch.phone]!);
   }],
@@ -206,6 +207,15 @@ const routes: [string, RegExp, Handler][] = [
     return null;
   }],
 
+  ['PATCH', /^\/me\/preferences$/, (req) => {
+    const c = citizenFromToken(req.headers);
+    const b = bodyOf<PreferencesInput>(req);
+    if (b.language !== 'rw' && b.language !== 'en') throw new HttpError(422, 'VALIDATION', 'Unknown language.', { language: 'ERROR' });
+    c.language = b.language;
+    save();
+    return session(c).user;
+  }],
+
   ['GET', /^\/public\/stats$/, () => ({ documentsReturned: 1284, collectionPoints: POINTS.length, districtsCovered: 12, medianDaysToReturn: 6, sample: true })],
   ['GET', /^\/public\/collection-points$/, (req) => {
     const d = Number(req.query.get('districtId'));
@@ -220,13 +230,13 @@ const routes: [string, RegExp, Handler][] = [
   ['POST', /^\/me\/lost-reports$/, (req) => {
     const c = citizenFromToken(req.headers);
     const b = bodyOf<LostReportInput>(req);
-    if (!b.documentType || !docType(b.documentType)) throw new HttpError(422, 'VALIDATION', 'Choose a document type.');
+    if (!b.documentType || !docType(b.documentType)) throw new HttpError(422, 'VALIDATION', 'Choose a document type.', { documentType: 'DOC_TYPE_REQUIRED' });
     fieldErrors({
       documentNumber: documentNumberError(b.documentType, b.documentNumber),
       holderName: holderNameError(b.holderName ?? ''),
       dateOfBirth: dateOfBirthError(b.dateOfBirth),
-      lostFrom: pastDateError(b.lostFrom, 'the first possible date'),
-      lostTo: pastDateError(b.lostTo, 'the last possible date') ?? (b.lostTo < b.lostFrom ? 'This must be on or after the first date.' : undefined),
+      lostFrom: pastDateError(b.lostFrom),
+      lostTo: pastDateError(b.lostTo) ?? (b.lostTo < b.lostFrom ? 'DATE_ORDER' : undefined),
       circumstances: freeTextError(b.circumstances, 300),
     });
     const n = normaliseDocumentNumber(b.documentNumber ?? '');
@@ -265,10 +275,10 @@ const routes: [string, RegExp, Handler][] = [
       documentNumber: documentNumberError(b.documentType, b.documentNumber),
       holderName: holderNameError(b.holderName ?? ''),
       dateOfBirth: dateOfBirthError(b.dateOfBirth),
-      foundOn: pastDateError(b.foundOn, 'the date you found it', 90),
-      districtId: b.districtId ? undefined : 'Choose the district.',
+      foundOn: pastDateError(b.foundOn, 90),
+      districtId: b.districtId ? undefined : 'DISTRICT_REQUIRED',
       whereFound: freeTextError(b.whereFound, 200),
-      collectionPointId: cp ? undefined : 'Choose where you will hand it in.',
+      collectionPointId: cp ? undefined : 'POINT_REQUIRED',
     });
     const summary: FoundSubmissionSummary = {
       id: uid('fd_'), reference: reference('FD'), documentType: b.documentType, foundOn: b.foundOn, districtId: b.districtId,
@@ -305,8 +315,8 @@ const routes: [string, RegExp, Handler][] = [
     if (l.summary.recovery && !['REJECTED'].includes(l.summary.recovery.status)) throw new HttpError(409, 'ALREADY_REQUESTED', 'You have already asked to recover this document.');
     const a = b.answers ?? {};
     fieldErrors({
-      dateOfBirth: docType(l.summary.documentType).hasDob ? (a.dateOfBirth ? dateOfBirthError(a.dateOfBirth) : 'Enter the date of birth on the document.') : undefined,
-      numberLast4: a.numberLast4 && !/^[A-Za-z0-9]{4}$/.test(a.numberLast4) ? 'Type exactly 4 characters.' : undefined,
+      dateOfBirth: docType(l.summary.documentType).hasDob ? (a.dateOfBirth ? dateOfBirthError(a.dateOfBirth) : 'DOB_REQUIRED') : undefined,
+      numberLast4: a.numberLast4 && !/^[A-Za-z0-9]{4}$/.test(a.numberLast4) ? 'LAST4_EXACT' : undefined,
       distinguishingDetail: freeTextError(a.distinguishingDetail, 200),
     });
     const r: RecoverySummary = { id: uid('rr_'), reference: reference('RR'), status: 'SUBMITTED', submittedAt: new Date().toISOString() };
@@ -321,11 +331,32 @@ const routes: [string, RegExp, Handler][] = [
 /** Like a real network: the page gets its own copy, never the mock's live objects. */
 function copy<T>(v: T): T { return v === null ? v : JSON.parse(JSON.stringify(v)) as T; }
 
+// Kinyarwanda names and hours for the demo collection points (the real API words these from its database).
+const HOURS_RW: Record<string, string> = { 'Open 24 hours': 'Amasaha 24 kuri 24', 'Mon–Fri 7:00–17:00': 'Kuwa Mbere–Kuwa Gatanu 7:00–17:00' };
+function nameRw(name: string): string {
+  const police = /^(.+) Police Station$/.exec(name);
+  if (police) return `Sitasiyo ya Polisi ya ${police[1]}`;
+  const sector = /^(.+) Sector Office$/.exec(name);
+  return sector ? `Ibiro by’Umurenge wa ${sector[1]}` : name;
+}
+/** Rewrites every collection point found in a response (lists, matches, pickups) into Kinyarwanda. */
+function localise(value: unknown, lang: string): unknown {
+  if (!lang.startsWith('rw') || value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map((v) => localise(v, lang));
+  const o = value as Record<string, unknown>;
+  for (const [k, v] of Object.entries(o)) o[k] = localise(v, lang);
+  if (typeof o.name === 'string' && typeof o.hours === 'string' && POINTS.some((p) => p.name === o.name)) {
+    o.name = nameRw(o.name);
+    o.hours = HOURS_RW[o.hours] ?? o.hours;
+  }
+  return o;
+}
+
 export async function handleMockRequest(req: TransportRequest): Promise<TransportResponse> {
   try {
     for (const [method, re, handler] of routes) {
       const m = req.method === method ? re.exec(req.path) : null;
-      if (m) return { status: req.method === 'POST' && /\/(lost-reports|found-documents|recovery-requests|images)$/.test(req.path) ? 201 : 200, data: copy(handler(req, m.slice(1)) ?? null) };
+      if (m) return { status: req.method === 'POST' && /\/(lost-reports|found-documents|recovery-requests|images)$/.test(req.path) ? 201 : 200, data: localise(copy(handler(req, m.slice(1)) ?? null), req.headers['Accept-Language'] ?? 'en') };
     }
     throw new HttpError(404, 'NOT_FOUND', 'Not found.');
   } catch (e) {

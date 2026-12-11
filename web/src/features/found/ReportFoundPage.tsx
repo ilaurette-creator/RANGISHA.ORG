@@ -9,7 +9,8 @@ import { Field } from '@/components/ui/Field';
 import { Icon } from '@/components/ui/Icon';
 import { Stepper } from '@/components/ui/Stepper';
 import { HandoverArt, SuccessMark } from '@/illustrations/SmallArt';
-import { addDays, formatDate, todayKigali } from '@/lib/format';
+import { addDays, todayKigali } from '@/lib/format';
+import { useI18n } from '@/i18n/I18nProvider';
 import { districtName, docType } from '@/lib/reference';
 import {
   dateOfBirthError, documentNumberError, freeTextError, holderNameError, normaliseDocumentNumber, pastDateError,
@@ -18,13 +19,13 @@ import { PageBand } from '@/features/shared/PageBand';
 import { DistrictSelect, DocTypeChoices, DocumentDetails, type DetailsValue } from '@/features/shared/DocumentFields';
 import { PhotoSlot } from './PhotoPicker';
 
-const STEPS = ['Document', 'Details', 'Where', 'Photos', 'Hand in'];
-
 interface Form extends DetailsValue {
   documentType: DocumentTypeCode | ''; foundOn: string; districtId: number | ''; whereFound: string; collectionPointId: string;
 }
 
 export function ReportFoundPage() {
+  const { t, formatDate, problem, errorText } = useI18n();
+  const F = t.found;
   const today = todayKigali();
   const qc = useQueryClient();
   const [step, setStep] = useState(0);
@@ -43,19 +44,19 @@ export function ReportFoundPage() {
 
   function validate(s: number) {
     const e: Record<string, string | undefined> = {};
-    if (s === 0 && !form.documentType) e.documentType = 'Choose the type of document.';
+    if (s === 0 && !form.documentType) e.documentType = 'DOC_TYPE_REQUIRED';
     if (s === 1 && form.documentType) {
       e.holderName = holderNameError(form.holderName);
       e.documentNumber = documentNumberError(form.documentType, form.documentNumber);
       e.dateOfBirth = dateOfBirthError(form.dateOfBirth);
     }
     if (s === 2) {
-      e.foundOn = pastDateError(form.foundOn, 'the date you found it', 90);
-      e.districtId = form.districtId ? undefined : 'Choose the district where you found it.';
+      e.foundOn = pastDateError(form.foundOn, 90);
+      e.districtId = form.districtId ? undefined : 'DISTRICT_REQUIRED';
       e.whereFound = freeTextError(form.whereFound, 200);
     }
-    if (s === 3) e.front = front ? undefined : 'A photo of the front is needed so a reviewer can check the document.';
-    if (s === 4) e.collectionPointId = form.collectionPointId ? undefined : 'Choose where you will hand it in.';
+    if (s === 3) e.front = front ? undefined : 'PHOTO_FRONT_REQUIRED';
+    if (s === 4) e.collectionPointId = form.collectionPointId ? undefined : 'POINT_REQUIRED';
     const clean = Object.fromEntries(Object.entries(e).filter(([, v]) => v)) as Record<string, string>;
     setErrors(clean);
     return !Object.keys(clean).length;
@@ -67,20 +68,20 @@ export function ReportFoundPage() {
     if (!validate(4)) return;
     setFailure(null);
     try {
-      setSending('Saving your report…');
+      setSending(F.saving);
       const created = await api.createFoundSubmission({
         documentType: form.documentType as DocumentTypeCode, documentNumber: form.documentNumber || undefined,
         holderName: form.holderName.trim(), dateOfBirth: form.dateOfBirth || undefined, foundOn: form.foundOn,
         districtId: form.districtId as number, whereFound: form.whereFound.trim() || undefined, collectionPointId: form.collectionPointId,
       });
-      setSending('Uploading the front photo securely…');
+      setSending(F.uploadingFront);
       await api.uploadImage(created.id, 'FRONT', front!);
-      if (back) { setSending('Uploading the back photo securely…'); await api.uploadImage(created.id, 'BACK', back); }
+      if (back) { setSending(F.uploadingBack); await api.uploadImage(created.id, 'BACK', back); }
       await qc.invalidateQueries({ queryKey: ['me'] });
       setDone({ ...created, photos: { front: true, back: !!back } });
     } catch (e) {
       if (e instanceof ApiError && e.fields) setErrors(e.fields);
-      setFailure(e instanceof Error ? e.message : 'Something went wrong.');
+      setFailure(errorText(e));
     } finally { setSending(null); }
   }
 
@@ -90,30 +91,29 @@ export function ReportFoundPage() {
 
   return (
     <>
-      <PageBand eyebrow="I found a document" title="Hand in a found document" art={<HandoverArt />}
-                lead="Thank you for helping. Tell us about the document, add two photos, and hand it in at a collection point near you." />
+      <PageBand eyebrow={F.eyebrow} title={F.title} art={<HandoverArt />} lead={F.lead} />
       <div className="container page layout-aside">
         <div className="card card--pad">
-          <Stepper steps={STEPS} current={step} />
+          <Stepper steps={F.steps} current={step} />
           <div key={step} className="form-panel step-enter">
             {step === 0 && <DocTypeChoices value={form.documentType} onChange={(documentType) => set({ documentType })} error={errors.documentType} />}
 
             {step === 1 && form.documentType && (
               <>
-                <h2 className="form-title">What does the document say?</h2>
+                <h2 className="form-title">{F.detailsTitle}</h2>
                 <DocumentDetails mode="found" type={form.documentType} value={form} onChange={set} errors={errors} />
               </>
             )}
 
             {step === 2 && (
               <>
-                <h2 className="form-title">Where and when did you find it?</h2>
-                <Field label="Date found" error={errors.foundOn}>
+                <h2 className="form-title">{F.whereTitle}</h2>
+                <Field label={F.date} error={errors.foundOn}>
                   <input className="input" type="date" max={today} min={addDays(today, -90)} value={form.foundOn} onChange={(e) => set({ foundOn: e.target.value })} />
                 </Field>
-                <DistrictSelect label="District" value={form.districtId} error={errors.districtId}
+                <DistrictSelect label={F.district} value={form.districtId} error={errors.districtId}
                                 onChange={(districtId) => set({ districtId, collectionPointId: '' })} />
-                <Field label="Where exactly?" optional error={errors.whereFound} hint="For example: “on a bench at the Kimironko bus park”. No numbers, please.">
+                <Field label={F.where} optional error={errors.whereFound} hint={F.whereHint}>
                   <input className="input" maxLength={200} value={form.whereFound} onChange={(e) => set({ whereFound: e.target.value })} />
                 </Field>
               </>
@@ -121,25 +121,23 @@ export function ReportFoundPage() {
 
             {step === 3 && (
               <>
-                <h2 className="form-title">Photos of the document</h2>
-                <p className="muted">Lay it flat in good light. Make sure all the text is readable and nothing is covered.</p>
+                <h2 className="form-title">{F.photosTitle}</h2>
+                <p className="muted">{F.photosHint}</p>
                 <div className="photos">
-                  <PhotoSlot label="Front" required file={front} onChange={(f, err) => { setFront(f); setErrors(err ? { front: err } : {}); }} />
-                  <PhotoSlot label="Back" file={back} onChange={(f, err) => { setBack(f); setErrors(err ? { back: err } : {}); }} />
+                  <PhotoSlot label={t.photo.front} required file={front} onChange={(f, err) => { setFront(f); setErrors(err ? { front: err } : {}); }} />
+                  <PhotoSlot label={t.photo.back} file={back} onChange={(f, err) => { setBack(f); setErrors(err ? { back: err } : {}); }} />
                 </div>
-                {(errors.front || errors.back) && <p className="field__error" role="alert">{errors.front ?? errors.back}</p>}
-                <Alert tone="info" title="Your photos stay private">
-                  They are checked for viruses, cleaned of hidden data such as GPS location, and stored in Rwanda. Only trained reviewers can open them.
-                </Alert>
+                {(errors.front || errors.back) && <p className="field__error" role="alert">{problem(errors.front ?? errors.back)}</p>}
+                <Alert tone="info" title={F.photosPrivateTitle}>{F.photosPrivate}</Alert>
               </>
             )}
 
             {step === 4 && info && (
               <>
-                <h2 className="form-title">Where will you hand it in?</h2>
-                <p className="muted">Choose a partner police station or sector office{form.districtId ? ` in or near ${districtName(form.districtId as number)}` : ''}.</p>
+                <h2 className="form-title">{F.handInTitle}</h2>
+                <p className="muted">{F.handInHint(form.districtId ? districtName(form.districtId as number) : null)}</p>
                 <fieldset>
-                  <legend className="sr-only">Collection point</legend>
+                  <legend className="sr-only">{F.pointLegend}</legend>
                   <div className="point-choices">
                     {choosable.map((p) => (
                       <label key={p.id} className="choice choice--row">
@@ -149,17 +147,17 @@ export function ReportFoundPage() {
                       </label>
                     ))}
                   </div>
-                  {!points.data?.length && points.isFetched && <p className="small muted" style={{ marginTop: 8 }}>No collection point in this district yet, so here are all of them.</p>}
+                  {!points.data?.length && points.isFetched && <p className="small muted" style={{ marginTop: 8 }}>{F.noPointInDistrict}</p>}
                 </fieldset>
-                {errors.collectionPointId && <p className="field__error" role="alert">{errors.collectionPointId}</p>}
+                {errors.collectionPointId && <p className="field__error" role="alert">{problem(errors.collectionPointId)}</p>}
 
                 <dl className="review">
-                  <dt>Document</dt><dd>{info.name}</dd>
-                  <dt>Name on it</dt><dd>{form.holderName}</dd>
-                  <dt>{info.numberLabel}</dt><dd className="mono">{form.documentNumber ? `•••• ${normaliseDocumentNumber(form.documentNumber).slice(-4)}` : 'Not given'}</dd>
-                  <dt>Found</dt><dd>{formatDate(form.foundOn)}, {districtName(form.districtId as number)}</dd>
-                  <dt>Photos</dt><dd>Front{back ? ' and back' : ''}</dd>
-                  {point && <><dt>Hand in at</dt><dd>{point.name}</dd></>}
+                  <dt>{F.review.document}</dt><dd>{t.docs[info.code].name}</dd>
+                  <dt>{F.review.name}</dt><dd>{form.holderName}</dd>
+                  <dt>{t.docs[info.code].numberLabel}</dt><dd className="mono">{form.documentNumber ? `•••• ${normaliseDocumentNumber(form.documentNumber).slice(-4)}` : t.common.notGiven}</dd>
+                  <dt>{F.review.found}</dt><dd>{formatDate(form.foundOn)}, {districtName(form.districtId as number)}</dd>
+                  <dt>{F.review.photos}</dt><dd>{F.photosValue(!!back)}</dd>
+                  {point && <><dt>{F.review.handIn}</dt><dd>{point.name}</dd></>}
                 </dl>
                 {failure && <Alert tone="bad">{failure}</Alert>}
                 {sending && <div className="loading" role="status"><span className="spinner" />{sending}</div>}
@@ -167,21 +165,21 @@ export function ReportFoundPage() {
             )}
 
             <div className={`form-actions${step === 0 ? ' form-actions--end' : ''}`}>
-              {step > 0 && <Button variant="outline" onClick={prev} disabled={!!sending}>Back</Button>}
+              {step > 0 && <Button variant="outline" onClick={prev} disabled={!!sending}>{t.common.back}</Button>}
               {step < 4
-                ? <Button variant="green" onClick={next} arrow>Continue</Button>
-                : <Button variant="green" loading={!!sending} onClick={send}>Send and get my reference</Button>}
+                ? <Button variant="green" onClick={next} arrow>{t.common.continue}</Button>
+                : <Button variant="green" loading={!!sending} onClick={send}>{F.send}</Button>}
             </div>
           </div>
         </div>
         <aside className="aside-sticky">
           <div className="card card--pad tip tip--green">
-            <h3>Keep the document safe</h3>
-            <p className="small">Don&apos;t post photos of it on social media, and don&apos;t give it to someone who says it is theirs. Hand it in so the owner can prove it.</p>
+            <h3>{F.tip1Title}</h3>
+            <p className="small">{F.tip1}</p>
           </div>
           <div className="card card--pad tip">
-            <h3>No rewards, no fees</h3>
-            <p className="small">Rangisha never asks finders or owners for money. Thank you for doing the right thing.</p>
+            <h3>{F.tip2Title}</h3>
+            <p className="small">{F.tip2}</p>
           </div>
         </aside>
       </div>
@@ -190,11 +188,13 @@ export function ReportFoundPage() {
 }
 
 function FoundSuccess({ sub }: { sub: FoundSubmissionSummary }) {
+  const { t } = useI18n();
+  const F = t.found;
   return (
     <div className="container page narrow center success">
       <SuccessMark />
-      <h1 className="page-title">Thank you! One last step</h1>
-      <p className="lead">Your reference is <span className="ref">{sub.reference}</span>. Please hand the document in at:</p>
+      <h1 className="page-title">{F.successTitle}</h1>
+      <p className="lead">{F.successLead(<span className="ref">{sub.reference}</span>)}</p>
       <div className="card card--pad handin">
         <span className="choice__icon"><Icon name="building" /></span>
         <div>
@@ -203,13 +203,11 @@ function FoundSuccess({ sub }: { sub: FoundSubmissionSummary }) {
         </div>
       </div>
       <ul className="success__list">
-        <li>Show your reference so they can log it in safe custody.</li>
-        <li>A reviewer will check your photos, usually within a day.</li>
-        <li>We will text you when the owner gets it back.</li>
+        {F.success.map((line) => <li key={line}>{line}</li>)}
       </ul>
       <div className="hero__ctas" style={{ justifyContent: 'center' }}>
-        <ButtonLink to="/my" variant="green" arrow>See my submissions</ButtonLink>
-        <ButtonLink to="/" variant="outline">Back to home</ButtonLink>
+        <ButtonLink to="/my" variant="green" arrow>{F.seeSubmissions}</ButtonLink>
+        <ButtonLink to="/" variant="outline">{t.common.backHome}</ButtonLink>
       </div>
     </div>
   );
