@@ -1,0 +1,11 @@
+node_modules
+dist
+.env
+.env.*
+!.env.example
+# Build modes: non-secret flags only, needed so `npm run build` is always the real-API build.
+!.env.production
+!.env.demo
+*.tsbuildinfo
+*.log
+coverage

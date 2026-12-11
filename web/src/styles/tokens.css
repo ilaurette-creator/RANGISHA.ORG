@@ -1,0 +1,57 @@
+/* Rangisha brand: the colours of the Rwandan flag (blue, yellow, green).
+   Contrast-checked (WCAG AA): text colours are the deep tones; the bright
+   flag blue #00A1DE and yellow #FAD201 are for shapes and backgrounds only. */
+:root {
+  --flag-blue: #00a1de;
+  --flag-yellow: #fad201;
+  --flag-green: #20603d;
+
+  --blue-900: #0b2e4f;
+  --blue-800: #0d4170;
+  --blue-700: #0a5a9c;   /* primary: 7.1:1 with white */
+  --blue-500: #00a1de;
+  --blue-200: #bfe3f5;
+  --blue-100: #e3f3fb;
+  --blue-50:  #f3f9fd;
+
+  --green-800: #174f31;
+  --green-700: #1e6b43;  /* 6.5:1 with white */
+  --green-500: #2e9a5e;
+  --green-300: #8fd0a7;
+  --green-100: #e5f4ea;
+
+  --yellow-500: #fad201;
+  --yellow-300: #ffe46b;
+  --yellow-100: #fff7cc;
+  --yellow-ink: #6b5100;
+
+  --ink: #10212f;
+  --ink-2: #26394a;
+  --ink-muted: #4a5b6a;
+  --line: #dbe5ee;
+  --line-strong: #b9c8d6;
+  --page: #fbfcfd;
+  --surface: #ffffff;
+
+  --good-bg: #e5f4ea;   --good-ink: #1a5c39;
+  --info-bg: #e3f3fb;   --info-ink: #0a4f88;
+  --warn-bg: #fff7cc;   --warn-ink: #6b5100;
+  --bad-bg: #fdece7;    --bad-ink: #9a3412;
+  --neutral-bg: #eef2f6; --neutral-ink: #3b4a58;
+
+  --font: "Inter Variable", "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Poppins", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --radius-sm: 10px;
+  --radius: 16px;
+  --radius-lg: 28px;
+  --shadow-sm: 0 1px 2px rgb(11 46 79 / 0.06), 0 1px 1px rgb(11 46 79 / 0.04);
+  --shadow: 0 6px 24px -8px rgb(11 46 79 / 0.18), 0 2px 6px rgb(11 46 79 / 0.06);
+  --shadow-lg: 0 24px 60px -20px rgb(11 46 79 / 0.35);
+  --focus: #0a5a9c;
+
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --header-h: 68px;
+  --container: 1160px;
+}

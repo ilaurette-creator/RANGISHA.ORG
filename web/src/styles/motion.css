@@ -1,0 +1,40 @@
+/* Scroll and page motion. Everything here is decoration: content is fully
+   usable without it, and it is switched off for prefers-reduced-motion. */
+
+/* Reveal on scroll (see motion/Reveal.tsx). Content stays visible if JS is off. */
+.js .reveal { opacity: 0; transform: translate3d(0, 26px, 0); transition: opacity 0.7s var(--ease-out), transform 0.8s var(--ease-out); transition-delay: var(--reveal-delay, 0ms); will-change: opacity, transform; }
+.js .reveal--left { transform: translate3d(-34px, 0, 0); }
+.js .reveal--right { transform: translate3d(34px, 0, 0); }
+.js .reveal--zoom { transform: scale(0.94); }
+.js .reveal.is-visible { opacity: 1; transform: none; }
+
+/* Floating hero objects */
+@keyframes float-a { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-12px) rotate(-4deg); } }
+@keyframes float-b { 0%, 100% { transform: translateY(0) rotate(5deg); } 50% { transform: translateY(-9px) rotate(7deg); } }
+@keyframes float-c { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+@keyframes sun-turn { to { transform: rotate(360deg); } }
+@keyframes ping { 0% { transform: scale(0.6); opacity: 0.8; } 100% { transform: scale(2.2); opacity: 0; } }
+@keyframes dash { to { stroke-dashoffset: 0; } }
+@keyframes bubble-in { from { opacity: 0; transform: translateY(10px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+
+/* Page transitions (View Transitions API; ignored by browsers without it) */
+::view-transition-old(root) { animation: vt-out 0.22s ease-in both; }
+::view-transition-new(root) { animation: vt-in 0.38s var(--ease-out) both; }
+@keyframes vt-out { to { opacity: 0; transform: translateY(-8px); } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(14px); } }
+
+/* Step change inside multi-step forms */
+.step-enter { animation: step-in 0.45s var(--ease-out) both; }
+@keyframes step-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+
+/* Success check */
+.success-mark circle { stroke-dasharray: 190; stroke-dashoffset: 190; animation: dash 0.8s var(--ease-out) forwards; }
+.success-mark path { stroke-dasharray: 60; stroke-dashoffset: 60; animation: dash 0.5s 0.6s var(--ease-out) forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0ms !important; }
+  .js .reveal { opacity: 1; transform: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}
