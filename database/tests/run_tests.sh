@@ -12,6 +12,7 @@ PSQL=(psql -v ON_ERROR_STOP=1 -q -X)
 "${PSQL[@]}" -d "$TEST_DB" -U rangisha_owner -f 01_schema.sql
 "${PSQL[@]}" -d "$TEST_DB" -U rangisha_owner -f 02_seed.sql
 "${PSQL[@]}" -d "$TEST_DB" -U rangisha_owner -f 03_security.sql
+"${PSQL[@]}" -d "$TEST_DB" -U rangisha_owner -f 04_images_and_matching.sql
 "${PSQL[@]}" -d "$TEST_DB" -f tests/lifecycle_test.sql 2>&1 \
   | grep -E 'NOTICE:  (pass|blocked)|ERROR|ALL TESTS PASSED|^--- ' \
   | sed -E 's/^psql:[^ ]+ //; s/NOTICE:  //'
